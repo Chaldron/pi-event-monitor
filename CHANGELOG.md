@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Behavioral tests for confirmation defaults, explicit opt-out, global-only configuration, configuration errors, and slash-command/headless boundaries.
+
+### Security
+
+- Global `pi-event-monitor.json` option `confirmToolStart` (default `true`) to disable the redundant interactive tool dialog when an external permission gate handles `monitor_start`. Slash-command confirmation and headless defaults remain unchanged; invalid configuration blocks tool starts.
+
 ## [0.1.0] - 2026-05-08
 
 ### Added

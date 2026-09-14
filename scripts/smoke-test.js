@@ -45,6 +45,10 @@ run("security and monitor panel affordances are present", () => {
   }
 });
 
+run("tool confirmation configuration preserves authorization boundaries", () => {
+  execFileSync(process.execPath, ["--experimental-vm-modules", "--test", "scripts/confirmation-test.js"], { cwd: root, stdio: "pipe" });
+});
+
 run("npm package dry-run succeeds", () => {
   execFileSync("npm", ["pack", "--dry-run", "--json"], { cwd: root, stdio: "pipe" });
 });

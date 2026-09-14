@@ -207,7 +207,7 @@ Shell monitors run arbitrary commands with the same OS permissions as pi. Treat 
 
 Safety defaults:
 
-- Interactive `monitor_start` tool calls and `/monitor` commands ask for confirmation before spawning a shell monitor.
+- Interactive shell starts ask for confirmation by default. An explicit [external-gate configuration](#using-an-external-permission-gate) can skip the `monitor_start` tool's extra dialog; `/monitor` always confirms.
 - Headless shell monitors are blocked by default.
 - To allow shell monitors in trusted headless automation, set:
 
@@ -215,7 +215,35 @@ Safety defaults:
 PI_MONITOR_ALLOW_HEADLESS_SHELL=1
 ```
 
-Output handling:
+### Using an external permission gate
+
+If another extension already gates `monitor_start` via Pi's `tool_call` hook, you can disable this package's **additional tool dialog** in the global `~/.pi/agent/pi-event-monitor.json` file (resolved with Pi's `getAgentDir()`, including `PI_CODING_AGENT_DIR` overrides):
+
+```json
+{
+  "confirmToolStart": false
+}
+```
+
+- Defaults to `true` when the file or property is absent. Only a JSON boolean is accepted.
+- Applies only to `monitor_start` when `ctx.hasUI` is true (TUI and RPC). `/monitor` still confirms because slash commands do not pass through tool-call gates.
+- Does **not** enable headless shell execution; `PI_MONITOR_ALLOW_HEADLESS_SHELL=1` remains a separate opt-in.
+- Read on each interactive tool start; configuration edits need no reload. Project-local files are not read. Invalid or unreadable configuration blocks the tool start with an actionable error.
+- This setting does not install, detect, or verify another permission system. With `false`, you are responsible for ensuring that your tool-call gate checks the shell command. Without one, interactive tool calls can start arbitrary shell commands without confirmation.
+
+For example, `@gotgenes/pi-permission-system` supports mapping this tool into its bash enforcement stack:
+
+```json
+{
+  "shellTools": {
+    "monitor_start": { "commandArgument": "command" }
+  }
+}
+```
+
+Put that mapping in the **permission system's configuration**, not `pi-event-monitor.json`, and verify its policies before disabling the extra dialog. Monitors execute through `$SHELL -lc` (a login shell), so account for shell startup files, aliases, and functions when validating command policy.
+
+### Output handling
 
 - Monitor stdout is injected into the session and may be sent to the active model.
 - Monitor output is quoted and labeled as untrusted external data to reduce prompt-injection risk.

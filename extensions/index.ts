@@ -5,7 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { FSWatcher } from "node:fs";
 
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
 
 type MonitorKind = "shell" | "path";
@@ -285,6 +285,28 @@ function killProcessTree(child: ChildProcessWithoutNullStreams, signal: NodeJS.S
 	}
 }
 
+function shouldConfirmToolStart(): boolean {
+	const configPath = path.join(getAgentDir(), "pi-event-monitor.json");
+	let source: string;
+	try {
+		source = fs.readFileSync(configPath, "utf8");
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return true;
+		throw new Error(`Unable to read ${configPath}; fix access or remove the file.`, { cause: error });
+	}
+	let config: unknown;
+	try {
+		config = JSON.parse(source);
+	} catch {
+		throw new Error(`Invalid JSON in ${configPath}; expected an object with an optional boolean confirmToolStart.`);
+	}
+	if (!config || typeof config !== "object" || Array.isArray(config) ||
+		("confirmToolStart" in config && typeof config.confirmToolStart !== "boolean")) {
+		throw new Error(`Invalid configuration in ${configPath}; confirmToolStart must be a boolean in a JSON object.`);
+	}
+	return !("confirmToolStart" in config) || config.confirmToolStart !== false;
+}
+
 export default function piMonitorExtension(pi: ExtensionAPI) {
 	const monitors = new Map<string, Monitor>();
 	let nextId = 1;
@@ -305,8 +327,10 @@ export default function piMonitorExtension(pi: ExtensionAPI) {
 		requestMonitorPanelRender();
 	}
 
-	async function confirmShellMonitorStart(ctx: ExtensionContext, description: string, command: string) {
+	async function confirmShellMonitorStart(ctx: ExtensionContext, description: string, command: string, isToolCall = false) {
 		if (!ctx.hasUI) return process.env.PI_MONITOR_ALLOW_HEADLESS_SHELL === "1";
+		// Slash commands do not pass through tool_call permission gates.
+		if (isToolCall && !shouldConfirmToolStart()) return true;
 		return ctx.ui.confirm(
 			"Start background shell monitor?",
 			`Description: ${description}\n\nCommand:\n${command}\n\nThis command runs with your user permissions until stopped, timed out, or the session ends.`,
@@ -742,7 +766,7 @@ export default function piMonitorExtension(pi: ExtensionAPI) {
 		parameters: shellStartSchema,
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			latestCtx = ctx;
-			const ok = await confirmShellMonitorStart(ctx, params.description, params.command);
+			const ok = await confirmShellMonitorStart(ctx, params.description, params.command, true);
 			if (!ok) throw new Error("Monitor start cancelled by user.");
 			const monitor = await startShellMonitor(params, ctx);
 			return {

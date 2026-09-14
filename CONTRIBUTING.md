@@ -17,7 +17,7 @@ Small typo fixes are fine without prior discussion, but anything that changes be
 
 ## Development
 
-Run the checks before opening a PR:
+Run the checks before opening a PR with Node.js 22.19 or newer (the tests use native TypeScript stripping and VM modules):
 
 ```sh
 npm test
